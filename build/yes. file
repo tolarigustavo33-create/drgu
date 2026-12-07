@@ -1,0 +1,143 @@
+
+"""
+JARVIS GPT — EYES
+VISUAL PERCEPTION ENGINE
+MARK LXXXV
+
+Diretório: build/eyes.py
+Função: Sistema de percepção e análise visual da IA.
+"""
+
+from pathlib import Path
+from typing import Optional
+import base64
+import json
+import mimetypes
+import os
+import urllib.request
+import urllib.error
+
+
+class Eyes:
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: str = "gpt-4.1-mini",
+        api_url: str = "https://api.openai.com/v1/chat/completions"
+    ):
+        self.api_key = api_key or os.getenv("VISION_API_KEY")
+        self.model = model
+        self.api_url = api_url
+
+        self.status = {
+            "module": "EYES",
+            "version": "MARK LXXXV",
+            "initialized": True,
+            "vision_available": bool(self.api_key)
+        }
+
+    def inspect_image(self, image_path: str, question: str = None):
+        """Recebe uma imagem e solicita sua interpretação visual."""
+
+        path = Path(image_path)
+
+        if not path.is_file():
+            return {"success": False, "error": "Imagem não encontrada."}
+
+        mime_type = mimetypes.guess_type(path.name)[0]
+
+        if mime_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+            return {"success": False, "error": "Formato de imagem não suportado."}
+
+        if path.stat().st_size > 20 * 1024 * 1024:
+            return {"success": False, "error": "Imagem excede 20 MB."}
+
+        if not self.api_key:
+            return {
+                "success": False,
+                "error": "API de visão não configurada.",
+                "image": str(path.resolve())
+            }
+
+        with path.open("rb") as image:
+            encoded = base64.b64encode(image.read()).decode("utf-8")
+
+        prompt = question or (
+            "Analise esta imagem detalhadamente. "
+            "Descreva elementos, textos, objetos, contexto "
+            "e informações visualmente identificáveis. "
+            "Diferencie observações de hipóteses."
+        )
+
+        payload = {
+            "model": self.model,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:{mime_type};base64,{encoded}"
+                        }
+                    }
+                ]
+            }],
+            "max_tokens": 1500
+        }
+
+        request = urllib.request.Request(
+            self.api_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json"
+            },
+            method="POST"
+        )
+
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                result = json.loads(response.read().decode("utf-8"))
+
+            description = result["choices"][0]["message"]["content"]
+
+            return {
+                "success": True,
+                "module": "EYES",
+                "image": str(path.resolve()),
+                "analysis": description
+            }
+
+        except urllib.error.HTTPError as error:
+            return {
+                "success": False,
+                "error": f"API HTTP {error.code}",
+                "details": error.read().decode("utf-8", errors="replace")
+            }
+        except (urllib.error.URLError, TimeoutError, KeyError, ValueError) as error:
+            return {
+                "success": False,
+                "error": str(error)
+            }
+
+    def get_status(self):
+        """Retorna o estado do módulo."""
+        return self.status
+
+
+# Interface de integração com a inteligência central.
+
+eyes = Eyes()
+
+
+def analyze(image_path: str, question: str = None):
+    return eyes.inspect_image(image_path, question)
+
+
+def status():
+    return eyes.get_status()
+
+
+if __name__ == "__main__":
+    print(json.dumps(status(), indent=4, ensure_ascii=False))
