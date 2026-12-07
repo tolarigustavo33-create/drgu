@@ -1,0 +1,60 @@
+"""
+JARVIS GPT — ORCHESTRATOR
+MARK LXXXV
+
+Arquivo: build/orchestrator.py
+Função: Núcleo interno de coordenação dos módulos.
+"""
+
+from typing import Any, Callable
+
+
+class Orchestrator:
+    def __init__(self):
+        self.modules: dict[str, Any] = {}
+        self.active = True
+        self.history: list[dict] = []
+
+    def register(self, name: str, module: Any) -> None:
+        self.modules[name.upper()] = module
+
+    def execute(self, module_name: str, method: str, *args, **kwargs):
+        if not self.active:
+            raise RuntimeError("Orchestrator desativado.")
+
+        module = self.modules.get(module_name.upper())
+
+        if module is None:
+            raise ValueError(f"Módulo não registrado: {module_name}")
+
+        action: Callable = getattr(module, method, None)
+
+        if not callable(action):
+            raise AttributeError(
+                f"Ação '{method}' não encontrada em {module_name}."
+            )
+
+        result = action(*args, **kwargs)
+
+        self.history.append({
+            "module": module_name.upper(),
+            "action": method,
+            "success": True,
+        })
+
+        return result
+
+    def status(self) -> dict:
+        return {
+            "system": "JARVIS GPT",
+            "version": "MARK LXXXV",
+            "active": self.active,
+            "modules": list(self.modules.keys()),
+            "operations": len(self.history),
+        }
+
+    def shutdown(self) -> None:
+        self.active = False
+
+
+orchestrator = Orchestrator()
